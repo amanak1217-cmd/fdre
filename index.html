@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Heart Catch Final</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body{
+  margin:0;
+  overflow:hidden;
+  background:black;
+}
+canvas{
+  display:block;
+  touch-action:none;
+}
+</style>
+</head>
+
+<body>
+<canvas id="game"></canvas>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+function resize(){
+  canvas.width=window.innerWidth;
+  canvas.height=window.innerHeight;
+}
+resize();
+window.addEventListener("resize",resize);
+
+/* BACKGROUND MUSIC (no file needed) */
+const audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+
+function playMusic(){
+  const osc=audioCtx.createOscillator();
+  const gain=audioCtx.createGain();
+
+  osc.type="sine";
+  osc.frequency.value=220;
+  gain.gain.value=0.03;
+
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  osc.start();
+
+  setInterval(()=>{
+    osc.frequency.value=180+Math.random()*120;
+  },400);
+}
+
+document.addEventListener("click",playMusic,{once:true});
+document.addEventListener("touchstart",playMusic,{once:true});
+
+/* SOUND EFFECTS */
+const catchSound=new Audio("catch.mp3");
+const winSound=new Audio("win.mp3");
+const loseSound=new Audio("lose.mp3");
+
+catchSound.volume=0.7;
+winSound.volume=0.8;
+loseSound.volume=0.8;
+
+/* GAME VARIABLES */
+let basket={x:200,y:0,w:150,h:25};
+let hearts=[];
+let score=0;
+let lives=3;
+let speed=3;
+
+/* RANDOM DISCOUNT */
+function randomDiscount(win){
+  if(win) return Math.floor(Math.random()*16)+50;
+  return Math.floor(Math.random()*21)+5;
+}
+
+/* HEART SPAWN */
+function spawnHeart(){
+  let demon=Math.random()<0.2;
+
+  hearts.push({
+    x:Math.random()*canvas.width,
+    y:-20,
+    size:demon?35:18,
+    demon:demon
+  });
+}
+setInterval(spawnHeart,750);
+
+/* BACKGROUND STARS */
+let stars=[];
+for(let i=0;i<120;i++){
+  stars.push({
+    x:Math.random()*canvas.width,
+    y:Math.random()*canvas.height,
+    s:Math.random()*2
+  });
+}
+
+function drawBackground(){
+
+  let g=ctx.createLinearGradient(
+    0,0,canvas.width,canvas.height
+  );
+
+  g.addColorStop(0,"#000000");
+  g.addColorStop(0.5,"#001a4d");
+  g.addColorStop(1,"#660000");
+
+  ctx.fillStyle=g;
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  ctx.fillStyle="white";
+  stars.forEach(st=>{
+    st.y+=1.2;
+    if(st.y>canvas.height){
+      st.y=0;
+      st.x=Math.random()*canvas.width;
+    }
+    ctx.fillRect(st.x,st.y,st.s,st.s);
+  });
+}
+
+/* BASKET */
+function drawBasket(){
+  basket.y=canvas.height-50;
+
+  let g=ctx.createLinearGradient(
+    basket.x,0,basket.x+basket.w,0
+  );
+  g.addColorStop(0,"#ffcc00");
+  g.addColorStop(1,"#ff6600");
+
+  ctx.fillStyle=g;
+  ctx.fillRect(basket.x,basket.y,basket.w,basket.h);
+
+  ctx.fillStyle="#222";
+  ctx.fillRect(
+    basket.x+10,
+    basket.y+5,
+    basket.w-20,
+    basket.h-10
+  );
+}
+
+/* HEART DRAW */
+function drawHeart(x,y,size,color){
+  ctx.fillStyle=color;
+  ctx.beginPath();
+  ctx.moveTo(x,y);
+  ctx.bezierCurveTo(x,y-size,x-size,y-size,x-size,y);
+  ctx.bezierCurveTo(x-size,y+size,x,y+size*1.5,x,y+size*2);
+  ctx.bezierCurveTo(x,y+size*1.5,x+size,y+size,x+size,y);
+  ctx.bezierCurveTo(x+size,y-size,x,y-size,x,y);
+  ctx.fill();
+}
+
+/* HEART UPDATE */
+function drawHearts(){
+  for(let i=hearts.length-1;i>=0;i--){
+    let h=hearts[i];
+    h.y+=speed;
+
+    drawHeart(
+      h.x,
+      h.y,
+      h.size,
+      h.demon?"purple":"red"
+    );
+
+    if(
+      h.y+h.size>basket.y &&
+      h.x>basket.x &&
+      h.x<basket.x+basket.w
+    ){
+      score++;
+      speed+=0.05;
+
+      catchSound.currentTime=0;
+      catchSound.play();
+
+      hearts.splice(i,1);
+      continue;
+    }
+
+    if(h.y>canvas.height){
+      lives-=h.demon?2:1;
+      hearts.splice(i,1);
+    }
+  }
+}
+
+/* START MESSAGE */
+let showStartText=true;
+setTimeout(()=>showStartText=false,2000);
+
+/* LOOP */
+function update(){
+  drawBackground();
+  drawBasket();
+  drawHearts();
+
+  ctx.fillStyle="white";
+  ctx.font="18px Arial";
+  ctx.fillText("Score: "+score,10,25);
+  ctx.fillText("Lives: "+lives,10,50);
+
+  ctx.fillStyle="yellow";
+  ctx.fillText("Score 200 to Win",canvas.width/2-80,25);
+
+  if(showStartText){
+    ctx.fillStyle="white";
+    ctx.font="28px Arial";
+    ctx.fillText(
+      "Catch Hearts — Score 200 to Win",
+      canvas.width/2-180,
+      canvas.height/2
+    );
+  }
+
+  if(score>=200){
+    let disc=randomDiscount(true);
+    winSound.play();
+
+    setTimeout(()=>{
+      alert("🎉 Congratulations! You win "+disc+"% Discount!");
+      location.reload();
+    },300);
+    return;
+  }
+
+  if(lives<=0){
+    let disc=randomDiscount(false);
+    loseSound.play();
+
+    setTimeout(()=>{
+      alert("Game Over! You got "+disc+"% Discount");
+      location.reload();
+    },300);
+    return;
+  }
+
+  requestAnimationFrame(update);
+}
+
+/* CONTROLS */
+document.addEventListener("mousemove",e=>{
+  basket.x=e.clientX-basket.w/2;
+});
+
+canvas.addEventListener("touchmove",e=>{
+  basket.x=e.touches[0].clientX-basket.w/2;
+});
+
+/* LIMIT BASKET */
+setInterval(()=>{
+  if(basket.x<0) basket.x=0;
+  if(basket.x+basket.w>canvas.width)
+    basket.x=canvas.width-basket.w;
+},10);
+
+update();
+</script>
+</body>
+</html>
